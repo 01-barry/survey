@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #009bab, #06b6d4);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    
+    .card {
+      background: #fff;
+      padding: 36px 32px;
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+      width: 100%;
+      max-width: 380px;
+      animation: fadeIn 0.5s ease;
+      text-align: center;
+    }
+    
+    h2 {
+      margin-bottom: 28px;
+      font-size: 22px;
+      color: #111827;
+    }
+    
+    input {
+      width: 100%;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      border: 1px solid #d1d5db;
+      font-size: 15px;
+      background: #f9fafb;
+      transition: all 0.25s;
+    }
+    
+    input:focus {
+      border-color: #009bab;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+      outline: none;
+    }
+    
+    button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #009bab, #06b6d4);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      margin-bottom: 12px;
+    }
+    
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+    }
+    
+    button:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    
+    #msg {
+      margin-top: 12px;
+      font-size: 14px;
+      min-height: 20px;
+    }
+    
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    @media (max-width: 480px) {
+      .card {
+        width: 100%;
+        padding: 28px 22px;
+        border-radius: 14px;
+      }
+      
+      h2 {
+        font-size: 20px;
+        margin-bottom: 20px;
+      }
+      
+      input, button {
+        font-size: 14px;
+        padding: 12px 14px;
+        border-radius: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Đăng nhập</h2>
+    <input type="text" id="username" placeholder="Tên đăng nhập" autocomplete="username">
+    <input type="password" id="password" placeholder="Mật khẩu" autocomplete="current-password">
+    <button id="loginBtn">Đăng nhập</button>
+    <p id="msg"></p>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const loginBtn = document.getElementById('loginBtn');
+      const usernameInput = document.getElementById('username');
+      const passwordInput = document.getElementById('password');
+      const msgElement = document.getElementById('msg');
+      
+      // Thêm sự kiện Enter để đăng nhập
+      usernameInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          passwordInput.focus();
+        }
+      });
+      
+      passwordInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          loginBtn.click();
+        }
+      });
+      
+      // Xử lý đăng nhập
+      loginBtn.addEventListener('click', async function() {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+        
+        if (!username || !password) {
+          showMsg("Vui lòng nhập đủ thông tin", false);
+          return;
+        }
+        
+        // Vô hiệu hóa nút trong khi xử lý
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Đang đăng nhập...';
+        
+        try {
+          // Thử cả hai đường dẫn API có thể
+          let apiUrl = './api_login.php';
+          let res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          
+          // Nếu không thành công, thử đường dẫn khác
+          if (!res.ok) {
+            apiUrl = 'api_login.php';
+            res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username, password })
+            });
+          }
+          
+          // Kiểm tra trạng thái HTTP
+          if (!res.ok) {
+            throw new Error(`HTTP error! status: ${res.status}`);
+          }
+          
+          const data = await res.json();
+          showMsg(data.message, data.success);
+          
+          if (data.success && data.user) {
+            // Lưu user vào localStorage
+            localStorage.setItem('user', JSON.stringify(data.user));
+            
+            // Điều hướng theo role
+            setTimeout(() => {
+              if (data.user.id_role == 1 || data.user.id_role == 3) {
+                window.location.href = 'detect_device.php';   // Admin
+              } else {
+                window.location.href = 'survey.php'; // User thường
+              }
+            }, 800);
+          }
+        } catch (err) {
+          console.error('Lỗi đăng nhập:', err);
+          showMsg('Có lỗi xảy ra, vui lòng thử lại.', false);
+        } finally {
+          // Kích hoạt lại nút
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Đăng nhập';
+        }
+      });
+      
+      function showMsg(msg, ok) {
+        msgElement.textContent = msg;
+        msgElement.style.color = ok ? 'green' : 'red';
+      }
+    });
+  </script>
+</body>
+</html>
